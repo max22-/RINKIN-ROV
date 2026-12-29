@@ -8,7 +8,7 @@ Config config;
 
 void Config::load() {
     config.motors_amplitude = 20;
-    config.host = "raspberrypi.local";
+    config.host = "raspberrypi";
     config.window_width = 1280;
     config.window_height = 800;
     config.fullscreen = false;
