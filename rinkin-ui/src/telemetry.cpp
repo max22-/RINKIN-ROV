@@ -26,19 +26,19 @@ void Telemetry::handle_message(const std::string msg) {
             printf("param = %f\n", param);
             TraceLog(LOG_INFO, "command: %s, param: %f", command.c_str(), param);
             if(command == "heading") {
-                heading = DEG2RAD * param;
+                heading = param;
                 heading_plot.append(heading);
                 return;
             } else if(command == "pitch") {
-                pitch = DEG2RAD * param;
+                pitch = param;
                 pitch_plot.append(pitch);
                 return;
             } else if(command == "roll") {
-                roll = DEG2RAD * param;
+                roll = param;
                 roll_plot.append(roll);
                 return;
             } else if(command == "battery") {
-                battery = (param * 3.3 /65535) / 0.234;
+                battery = (param * 3.3 /65535) / 0.234 - 1;
                 return;
             }
         } catch(std::invalid_argument &e) { 

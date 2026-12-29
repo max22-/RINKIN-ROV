@@ -30,7 +30,8 @@ void Motors::sliders() {
 void Motors::slider(int n) {
     if(n < 0 || n >= MOTORS_COUNT) return;
     std::string label = std::string("Vitesse moteur ") + std::to_string(n);
-    ImGui::SliderInt(label.c_str(), &speeds[n], -config.motors_amplitude, config.motors_amplitude);
+    if(ImGui::SliderInt(label.c_str(), &speeds[n], -config.motors_amplitude, config.motors_amplitude))
+        send_speed(n);
 }
 
 void Motors::plot(const ImVec2& size) {
