@@ -1,5 +1,6 @@
 #include <stdexcept>
 #include <cstring>
+#include <raylib.h>
 #ifdef _WIN32
 #include <ws2tcpip.h>
 #else
@@ -14,40 +15,56 @@ UDP& UDP::get_instance() {
     return instance;
 }
 
-UDP::UDP(const char *host, uint16_t port) : port(port) {
-    reset(host);
-}
+UDP::UDP(const char *host, uint16_t port) : port(port), _state(UDP::State::IDLE) {}
 
 UDP::~UDP() {
-    freeaddrinfo(ai_result);
-    closesocket(sock);
+    if(ai_result != NULL)
+        freeaddrinfo(ai_result);
+    if(sock != -1)
+        closesocket(sock);
 }
 
-void UDP::reset(const char *host) {
-    if(sock != -1) closesocket(sock);
-    sock = -1;
+void UDP::start(const char *host) {
+    if(_state == IDLE || _state == READY || _state == FAILED)
+        connection_thread = std::thread(UDP::thread_func, host, this);
+}
+
+void UDP::thread_func(const char *host, UDP *udp) {
+    udp->_state = UDP::State::RESOLVING;
+    if(udp->sock != -1)  {
+        closesocket(udp->sock);
+        udp->sock = -1;
+    }
+    if(udp->ai_result != NULL) {
+        freeaddrinfo(udp->ai_result);
+        udp->sock_addr_info = NULL;
+    } 
     struct addrinfo hints = {0};
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_DGRAM;
 
-    int err = getaddrinfo(config.host.c_str(), std::to_string(port).c_str(), &hints, &ai_result);
-
+    int err = getaddrinfo(host, std::to_string(udp->port).c_str(), &hints, &udp->ai_result);
     if(err != 0) {
-        throw std::runtime_error(std::string("getaddrinfo: ") + gai_strerror(err));
+        TraceLog(LOG_ERROR, "getaddrinfo(): %s", gai_strerror(err));
+        udp->_state = THREAD_JOINABLE_FAILURE;
+        return;
     }
     struct addrinfo *p;
-    for(p = ai_result; p != NULL; p = p->ai_next) {
-        sock = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
-        if(sock != -1) break;
+    for(p = udp->ai_result; p != NULL; p = p->ai_next) {
+        udp->sock = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+        if(udp->sock != -1) break;
     }
-    if(sock == -1) {
-        freeaddrinfo(ai_result);
+    if(udp->sock == -1) {
+        freeaddrinfo(udp->ai_result);
+        udp->ai_result = NULL;
         throw std::runtime_error("failed to create socket");
     }
-    sock_addr_info = p;
+    udp->sock_addr_info = p;
+    udp->_state = THREAD_JOINABLE_SUCCESS;
 }
 
 bool UDP::send(const char *buf, size_t len) {
+    if(_state != READY) return false;
     return sendto(sock, buf, len, 0, sock_addr_info->ai_addr, sock_addr_info->ai_addrlen) == (ssize_t)len;
 }
 
@@ -60,6 +77,7 @@ bool UDP::send(std::string s) {
 }
 
 std::string UDP::receive() {
+    if(_state != READY) return "";
     char buf[1500] = {0};
     socklen_t inaddr_size = sock_addr_info->ai_addrlen;
     ssize_t bytes = recvfrom(sock, buf, sizeof(buf), 0, sock_addr_info->ai_addr, &inaddr_size);
@@ -70,6 +88,7 @@ std::string UDP::receive() {
 }
 
 bool UDP::data_available() {
+    if(_state != READY) return false;
     fd_set rfds;
     struct timeval tv;
     FD_ZERO(&rfds);
@@ -77,4 +96,29 @@ bool UDP::data_available() {
     tv.tv_sec = 0;
     tv.tv_usec = 0;
     return select(sock + 1, &rfds, NULL, NULL, &tv) > 0;
+}
+
+void UDP::update() {
+    switch(_state) {
+    case IDLE:
+    case RESOLVING:
+        break;
+    case THREAD_JOINABLE_SUCCESS:
+        connection_thread.join();
+        _state = READY;
+        break;
+    case THREAD_JOINABLE_FAILURE:
+        connection_thread.join();
+        _state = FAILED;
+        break;
+    case READY:
+    case FAILED:
+        break;
+    default: // unreachable
+        break;
+    }
+}
+
+UDP::State UDP::state() const {
+    return _state;
 }

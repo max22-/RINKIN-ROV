@@ -111,10 +111,12 @@ int main(int argc, char* argv[]) {
 	}
 
 	Telemetry& telemetry = Telemetry::get_instance();
+	UDP::get_instance().start(config.host.c_str());
 	gui_init();
 
 	while (!WindowShouldClose()) {
 		UDP& udp = UDP::get_instance();
+		udp.update();
 		if(udp.data_available()) {
 			std::string msg = udp.receive();
 			Telemetry::get_instance().handle_message(msg);

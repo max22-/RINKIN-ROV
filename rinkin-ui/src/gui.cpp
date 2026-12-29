@@ -66,6 +66,26 @@ void gui() {
     if(ImGui::Begin("Rinkin", nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
         if(ImGui::BeginTabBar("tab bar")) {
             if(ImGui::BeginTabItem("Accueil")) {
+                switch(udp.state()) {
+                case UDP::State::IDLE:
+                    if(ImGui::Button("Connecter")) udp.start(config.host.c_str());
+                    break;
+                case UDP::State::RESOLVING:
+                    ImGui::Text("Recherche du Raspberry Pi... (%s)", config.host.c_str());
+                    break;
+                case UDP::State::THREAD_JOINABLE_SUCCESS:
+                case UDP::State::THREAD_JOINABLE_FAILURE:
+                    break;
+                case UDP::State::READY:
+                    break;
+                case UDP::State::FAILED:
+                    ImGui::Text("Raspberry Pi non connecté");
+                    ImGui::SameLine();
+                    if(ImGui::Button("Réessayer")) udp.start(config.host.c_str());
+                    break;
+                default:
+                    break;
+                }
                 ImGui::BeginGroup();
                 {
                     video->display();
@@ -160,7 +180,7 @@ void gui() {
                 if(ImGui::Button("Valider")) {
                     delete video;
                     video = new Video(video_url(config.host), 640, 480);
-                    UDP::get_instance().reset(config.host.c_str());
+                    UDP::get_instance().start(config.host.c_str());
                 }
                 ImGui::InputInt("Amplitude moteurs", &config.motors_amplitude);
                 if(ImGui::Button("Sauvegarder"))
