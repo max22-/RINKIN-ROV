@@ -1,6 +1,5 @@
 #include <stdexcept>
 #include <cstring>
-#include <raylib.h>
 #ifdef _WIN32
 #include <ws2tcpip.h>
 #else
@@ -45,7 +44,6 @@ void UDP::thread_func(const char *host, UDP *udp) {
 
     int err = getaddrinfo(host, std::to_string(udp->port).c_str(), &hints, &udp->ai_result);
     if(err != 0) {
-        TraceLog(LOG_ERROR, "getaddrinfo(): %s", gai_strerror(err));
         udp->_state = THREAD_JOINABLE_FAILURE;
         return;
     }
